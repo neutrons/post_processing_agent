@@ -370,6 +370,30 @@ class TestLinkFailures:
         assert "The broker closed the link for REDUCTION.DATA_READY: queue deleted" in caplog.text
         consumer.connection.close.assert_not_called()
 
+    def test_link_error_alone_drops_the_queue(self, start, mocker):
+        # proton 0.37 calls on_link_error but never on_link_closed
+        consumer = start()
+        open_links(consumer, mocker)
+        catalog = receiver(consumer, CATALOG)
+        catalog.remote_condition = mocker.Mock(description="Maximum Consumer Limit Reached")
+        consumer.on_link_error(event(mocker, link=catalog))
+        assert CATALOG not in consumer.input_queues
+        assert catalog.name not in consumer.opened
+        receiver(consumer, REDUCTION_CATALOG).drain.assert_called_once_with(1)
+        assert len(scheduled(consumer, amqp_consumer.RELINK_DELAY_SEC)) == 1
+
+    def test_closed_after_error_cleans_up_once(self, start, mocker):
+        # newer proton calls both
+        consumer = start()
+        open_links(consumer, mocker)
+        for link in (receiver(consumer, CATALOG), consumer.ping_receiver):
+            consumer.on_link_error(event(mocker, link=link))
+            consumer.on_link_closed(event(mocker, link=link))
+        assert len(scheduled(consumer, amqp_consumer.RELINK_DELAY_SEC)) == 2
+        for retry in scheduled(consumer, amqp_consumer.RELINK_DELAY_SEC):
+            retry()
+        assert [q for _, q in consumer.receivers].count(CATALOG) == 1
+
     def test_configured_queue_is_tried_again(self, start, mocker):
         consumer = start()
         open_links(consumer, mocker)

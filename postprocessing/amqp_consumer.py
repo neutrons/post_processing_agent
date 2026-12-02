@@ -241,7 +241,6 @@ class AmqpConsumer(MessagingHandler):
 
     def on_link_error(self, event):
         # proton's default closes the whole connection, but one bad queue shouldn't stop the others.
-        # proton closes the link next, and on_link_closed cleans up.
         link = event.link
         condition = link.remote_condition
         logging.error(
@@ -249,6 +248,9 @@ class AmqpConsumer(MessagingHandler):
             link_address(link),
             condition.description if condition else "no reason given",
         )
+        # proton 0.37 (EL9) never calls on_link_closed after this, which left the node waiting on
+        # the dead link for good. Newer proton does call it, and the second time does nothing.
+        self.on_link_closed(event)
 
     def on_link_closed(self, event):
         link = event.link
@@ -262,6 +264,8 @@ class AmqpConsumer(MessagingHandler):
                 self.outbox.pop(address, None)
             return
         if self.is_ping(link):
+            # forget it, so a second close of the same link doesn't listen twice
+            self.ping_receiver = None
             logging.warning("Not listening for pings, trying again in %s s", RELINK_DELAY_SEC)
             self.container.schedule(RELINK_DELAY_SEC, Timer(self._listen_for_pings))
             return
