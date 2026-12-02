@@ -252,6 +252,10 @@ class AmqpConsumer(MessagingHandler):
         # the dead link for good. Newer proton does call it, and the second time does nothing.
         self.on_link_closed(event)
 
+    def on_link_closing(self, event):
+        # The broker closed the link without an error. Same problem as above on proton 0.37 and 0.38.
+        self.on_link_closed(event)
+
     def on_link_closed(self, event):
         link = event.link
         if self._exit or link is None:
