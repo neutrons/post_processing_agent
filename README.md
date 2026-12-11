@@ -224,6 +224,9 @@ as ``\1`` or ``\g<name>``. If a file matches more than one entry, the first one 
 ``tiled_path``. Each output file in the message to Calvera has a ``tiled_path`` key when its entry
 configures one, and two files with the same ``tiled_path`` are an error.
 
+The message to Calvera gives the facility, instrument and IPTS in uppercase, as in the locations of
+its output files, e.g. ``REF_L`` for a request for ``ref_l``.
+
 To list the files that would be registered for a run, with their Tiled paths, execute
 
     $ pixi run python scripts/check_autoregister_config.py [nexus file] [Output Dir]

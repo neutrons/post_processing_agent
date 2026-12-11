@@ -224,6 +224,10 @@ class CalveraReducedProcessor(CalveraProcessor):
     def _prepare_send_data(self):
         to_send = copy.deepcopy(self.data)
         to_send["type"] = "reduced"
+        # The fields as the file locations of the message spell them, e.g. REF_L for ref_l
+        to_send["facility"] = self.facility
+        to_send["instrument"] = self.instrument
+        to_send["ipts"] = self.proposal
         raw_file_name = os.path.basename(self.data["data_file"])
         config_path = self._autoregister_config_path()
         if os.path.exists(config_path):
