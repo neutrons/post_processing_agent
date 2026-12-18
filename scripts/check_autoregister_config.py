@@ -2,11 +2,11 @@
 """
 Check an instrument's autoregister config against a run.
 
-Looks up the config at /<facility>/<instrument>/shared/tiled-autoregister-config.yaml, or uses the
+Looks up the config at /<facility>/<instrument>/shared/autoregister-config.yaml, or uses the
 config given with --config, where the facility, instrument and IPTS come from the NeXus file path
 /<facility>/<instrument>/<IPTS>/nexus/..., and prints the files in the output directory that the
-tiled autoregister processor would register for the run, with their Tiled paths, along with the
-reduced data info it would send.
+Calvera reduced and autoregister processors would send for the run, with their Tiled paths, along with the
+reduced data info they would send.
 """
 
 import argparse
@@ -14,7 +14,7 @@ import json
 import os
 import sys
 
-from postprocessing.processors.tiled_autoregister_processor import (
+from postprocessing.processors.autoregister_config import (
     autoregister_config_path,
     build_reduced_data_info,
     compile_file_patterns,
@@ -34,15 +34,15 @@ def facility_instrument_and_ipts(nexus_file):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="List the files the tiled autoregister processor would register for a run "
-        "based on the instrument's tiled-autoregister-config.yaml"
+        description="List the files the Calvera reduced and autoregister processors would send for a run "
+        "based on the instrument's autoregister-config.yaml"
     )
     parser.add_argument("nexus_file", help="path to the raw data file, <instrument>_<run_number>.nxs.h5")
     parser.add_argument("output_dir", help="directory containing the reduced files to register")
     parser.add_argument(
         "--config",
         help="path to an autoregister config to check instead of the instrument's "
-        "/<facility>/<instrument>/shared/tiled-autoregister-config.yaml",
+        "/<facility>/<instrument>/shared/autoregister-config.yaml",
     )
     args = parser.parse_args(argv)
 

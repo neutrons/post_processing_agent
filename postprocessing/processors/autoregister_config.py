@@ -1,23 +1,17 @@
 """
-Processor that registers reduced files in Tiled through Calvera
-
-The files to register are the ones in the output directory that match the instrument's
-autoregister config. Instruments without that config are skipped.
+Per-instrument autoregister config, listing the reduced files of a run to send to Calvera
 
 @copyright: 2026 Oak Ridge National Laboratory
 """
 
-import copy
-import logging
 import os
 import re
 from typing import NamedTuple, Optional
 
 import yaml
-from .calvera_processor import CalveraProcessor
 
 ## Per-instrument config, in /<facility>/<instrument>/shared/
-AUTOREGISTER_CONFIG_FILE = "tiled-autoregister-config.yaml"
+AUTOREGISTER_CONFIG_FILE = "autoregister-config.yaml"
 
 PLACEHOLDERS = ("facility", "instrument", "ipts", "run_number")
 
@@ -133,44 +127,3 @@ def find_matching_files(file_patterns, output_dir):
 def build_reduced_data_info(data_file, output_files):
     """Return the reduced data info in the shape of a reduction JSON file"""
     return {"input_files": [data_file], "output_files": output_files}
-
-
-class TiledAutoregisterProcessor(CalveraProcessor):
-    """
-    Send the reduced files that match the instrument's autoregister config to Calvera
-    """
-
-    ## Input queue
-    _message_queue = "/queue/AUTOREGISTER.REDUCED.DATA_READY"
-    COMPLETE_QUEUE = "/queue/AUTOREGISTER.REDUCED.COMPLETE"
-    ERROR_QUEUE = "/queue/AUTOREGISTER.REDUCED.ERROR"
-
-    def _autoregister_config_path(self):
-        return autoregister_config_path(self.facility, self.instrument)
-
-    def _prepare_send_data(self):
-        config_path = self._autoregister_config_path()
-        placeholders = run_placeholders(self.data_file, self.facility, self.proposal)
-        file_patterns = compile_file_patterns(load_file_patterns(config_path), placeholders)
-        output_files = find_matching_files(file_patterns, self.output_dir)
-        if not output_files:
-            raise Exception(f"No files in {self.output_dir} match the patterns in {config_path}")
-
-        to_send = copy.deepcopy(self.data)
-        to_send["type"] = "reduced"
-        # The fields as the file locations of the message spell them, e.g. REF_L for ref_l
-        to_send["facility"] = self.facility
-        to_send["instrument"] = self.instrument
-        to_send["ipts"] = self.proposal
-        to_send["reduced_data_info"] = build_reduced_data_info(self.data_file, output_files)
-        return to_send
-
-    def __call__(self):
-        """
-        Execute the job, only for an instrument with an autoregister config
-        """
-        config_path = self._autoregister_config_path()
-        if not os.path.exists(config_path):
-            logging.info("Could not find %s so will not send to Calvera", config_path)
-            return
-        super().__call__()
