@@ -4,7 +4,7 @@ Check an instrument's autoregister config against a run.
 
 Looks up the config at /<facility>/<instrument>/shared/tiled-autoregister-config.yaml, where the
 facility, instrument and IPTS come from the NeXus file path /<facility>/<instrument>/<IPTS>/nexus/...,
-and prints the files in the output directory that the Calvera reduced processor would register
+and prints the files in the output directory that the tiled autoregister processor would register
 for the run, with their Tiled paths, along with the reduced data info it would send.
 """
 
@@ -13,7 +13,7 @@ import json
 import os
 import sys
 
-from postprocessing.processors.calvera_processor import (
+from postprocessing.processors.tiled_autoregister_processor import (
     autoregister_config_path,
     build_reduced_data_info,
     compile_file_patterns,
@@ -33,7 +33,7 @@ def facility_instrument_and_ipts(nexus_file):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="List the files the Calvera reduced processor would register for a run "
+        description="List the files the tiled autoregister processor would register for a run "
         "based on the instrument's tiled-autoregister-config.yaml"
     )
     parser.add_argument("nexus_file", help="path to the raw data file, <instrument>_<run_number>.nxs.h5")
