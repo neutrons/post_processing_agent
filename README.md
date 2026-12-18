@@ -202,9 +202,18 @@ as an example for how to activate a specific conda environment for reduction.
 Checking an instrument autoregister config
 ------------------------------------------
 
-When an instrument has an autoregister config, the Calvera reduced processor registers the files
-in the output directory that match the regexes in
-``/<facility>/<instrument>/shared/tiled-autoregister-config.yaml``:
+Two processors send the reduced files of a run to Calvera:
+
+- ``calvera_processor.CalveraReducedProcessor`` listens on ``CALVERA.REDUCED.DATA_READY`` and sends
+  messages with ``"destination": "ndip"``.
+- ``autoregister_processor.AutoregisterProcessor`` listens on ``AUTOREGISTER.REDUCED.DATA_READY``
+  and sends messages with ``"destination": "tiled"``.
+
+Each reports to the ``COMPLETE`` or ``ERROR`` queue next to its input queue. Both send the files in
+the output directory that match the regexes in
+``/<facility>/<instrument>/shared/autoregister-config.yaml``. When the instrument has no such config,
+they send the files listed in the run's reduction JSON file, ``<instrument>_<run_number>.json`` in
+the output directory. When the run has neither, they report an error.
 
     file_patterns:
       - "^{instrument}_{run_number}_reduced\\.txt$"

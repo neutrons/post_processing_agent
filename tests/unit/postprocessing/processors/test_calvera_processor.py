@@ -14,9 +14,9 @@ def processor(tmp_path, monkeypatch):
     raw_file.touch()
     data = {
         "data_file": str(raw_file),
-        "facility": "SNS",
-        "instrument": "REF_L",
-        "ipts": "IPTS-1",
+        "facility": "sns",
+        "instrument": "ref_l",
+        "ipts": "ipts-1",
         "run_number": "12345",
     }
     proc = CalveraReducedProcessor(data, conf=None, send_function=None)
@@ -38,41 +38,29 @@ def touch_output_files(processor, *relative_paths):
         open(path, "w").close()
 
 
-def test_autoregister_config_path():
-    proc = CalveraReducedProcessor.__new__(CalveraReducedProcessor)
-    proc.facility = "SNS"
-    proc.instrument = "REF_L"
-    assert proc._autoregister_config_path() == "/SNS/REF_L/shared/tiled-autoregister-config.yaml"
-
-
-def test_fields_in_uppercase(tmp_path):
-    raw_file = tmp_path / "REF_L_12345.nxs.h5"
-    raw_file.touch()
-    data = {
-        "data_file": str(raw_file),
-        "facility": "sns",
-        "instrument": "ref_l",
-        "ipts": "ipts-1",
-        "run_number": "12345",
-    }
-    proc = CalveraReducedProcessor(data, conf=None, send_function=None)
-    reduction_info = {"input_files": ["a"], "output_files": [{"location": "b"}]}
-    proc._autoregister_config_path = lambda: str(tmp_path / "config.yaml")
-    proc.output_dir = str(tmp_path)
-    with open(tmp_path / "REF_L_12345.json", "w") as f:
-        json.dump(reduction_info, f)
-
-    to_send = proc._prepare_send_data()
-
-    assert (to_send["facility"], to_send["instrument"], to_send["ipts"]) == ("SNS", "REF_L", "IPTS-1")
-    assert proc.data["instrument"] == "ref_l"
-
-
 def write_reduction_json(processor):
     reduction_info = {"input_files": ["a"], "output_files": [{"location": "b"}]}
     with open(f"{processor.output_dir}/REF_L_12345.json", "w") as f:
         json.dump(reduction_info, f)
     return reduction_info
+
+
+def test_autoregister_config_path():
+    proc = CalveraReducedProcessor.__new__(CalveraReducedProcessor)
+    proc.facility = "SNS"
+    proc.instrument = "REF_L"
+    assert proc._autoregister_config_path() == "/SNS/REF_L/shared/autoregister-config.yaml"
+
+
+def test_message_fields(processor):
+    write_reduction_json(processor)
+
+    to_send = processor._prepare_send_data()
+
+    assert to_send["type"] == "reduced"
+    assert to_send["destination"] == "ndip"
+    assert (to_send["facility"], to_send["instrument"], to_send["ipts"]) == ("SNS", "REF_L", "IPTS-1")
+    assert processor.data["instrument"] == "ref_l"
 
 
 def test_reduction_json_without_config(processor):
@@ -90,6 +78,11 @@ def test_config_takes_precedence_over_reduction_json(processor):
         "input_files": [processor.data_file],
         "output_files": [{"location": f"{processor.output_dir}/REF_L_12345_reduced.txt"}],
     }
+
+
+def test_no_reduction_json_and_no_config(processor):
+    with pytest.raises(Exception, match="Cannot read reduced data info"):
+        processor._prepare_send_data()
 
 
 def test_files_from_config(processor):
@@ -111,6 +104,7 @@ def test_files_from_config(processor):
     to_send = processor._prepare_send_data()
 
     assert to_send["type"] == "reduced"
+    assert (to_send["facility"], to_send["instrument"], to_send["ipts"]) == ("SNS", "REF_L", "IPTS-1")
     assert to_send["reduced_data_info"] == {
         "input_files": [processor.data_file],
         "output_files": [
@@ -129,17 +123,12 @@ def test_pattern_keeps_regex_quantifiers(processor):
     assert output_files == [{"location": f"{processor.output_dir}/REF_L_12345_01.dat"}]
 
 
-def test_no_json_and_no_config(processor):
-    with pytest.raises(Exception, match="Cannot read reduced data info"):
-        processor._prepare_send_data()
-
-
 def test_config_matches_no_files(processor):
     write_reduction_json(processor)  # not used as a fallback
     write_config(processor, 'file_patterns:\n  - "^{instrument}_{run_number}\\\\.txt$"\n')
     touch_output_files(processor, "REF_L_99999.txt")
 
-    with pytest.raises(Exception, match="Cannot read reduced data info"):
+    with pytest.raises(Exception, match="No files in .* match the patterns in"):
         processor._prepare_send_data()
 
 
